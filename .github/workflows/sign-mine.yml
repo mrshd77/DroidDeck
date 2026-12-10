@@ -1,0 +1,46 @@
+name: Sign my copy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the APK from the latest Build APK run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --status completed --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$id" -R "$GITHUB_REPOSITORY" -n droiddeck-apk -D in
+
+      - name: Rename the package and sign with the test key
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          apk=$(find in -name '*.apk' -printf '%s %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+          P=com.droiddeck.launcher
+          N=com.ludashi.benchmark
+          args=("$P=$N")
+          for s in androidx-startup logs pairingguide devicecode pin documents home agent agentchat \
+                   vr_recovery dualscreen typing keeptop DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; do
+            args+=("$P.$s=$N.$s")
+          done
+          python3 tools/release/axml_rename.py "$apk" renamed.apk "${args[@]}"
+          "$BT/zipalign" -p -f 4 renamed.apk aligned.apk
+          mkdir out
+          "$BT/apksigner" sign --ks keystore/testkey.p12 --ks-type PKCS12 \
+            --ks-pass pass:android --ks-key-alias testkey --key-pass pass:android \
+            --out out/DroidDeck-arabic.apk aligned.apk
+          "$BT/aapt" dump badging out/DroidDeck-arabic.apk | head -n1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droiddeck-arabic
+          path: out/DroidDeck-arabic.apk
