@@ -58,6 +58,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +88,7 @@ fun PcKeyboard(
     heightFraction: Float? = null,
     showButtons: Boolean = true,
     hoverFeedback: Boolean = false,
+    onTop: (Float) -> Unit = {},
 ) {
     val pal = LocalPalette.current
     val colors = MaterialTheme.colorScheme
@@ -138,6 +141,7 @@ fun PcKeyboard(
             .coerceIn(20.dp, 56.dp)
         Box(
             Modifier.fillMaxWidth()
+                .onGloballyPositioned { onTop(it.boundsInWindow().top) }
                 .graphicsLayer { alpha = PcKeyboardPrefs.opacity / 100f }
                 .background(Color(0xE6101418), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 .border(1.dp, pal.line2, RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
