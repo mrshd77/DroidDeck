@@ -675,6 +675,9 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     private var lastMouseY = Float.NaN
     private var padType by mutableStateOf(SessionPrefs.CONTROLLER_DECK)
     private var pcKeyboardOpen by mutableStateOf(false)
+    private var pcKeyboardTop = Float.MAX_VALUE
+    private var touchOnPcKeyboard = false
+    private var pcKeyboardAutoOpened = false
     private var fieldKeyboardOnPrimary = false
     private var pendingFieldKeyboard = false
     private var fieldKeyboardImeShown = false
@@ -1585,6 +1588,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                     sendKey = { code, down -> if (CompositorHost.isStarted) sendGuestKey(code, down, 32) },
                     onAndroidKeyboard = { pcKeyboardOpen = false; togglePrimaryKeyboard() },
                     onClose = { pcKeyboardOpen = false },
+                    onTop = { pcKeyboardTop = it },
                 )
                 if (!drawerDocked && !drawerXr) SessionMenu(
                     docked = false,
@@ -2443,6 +2447,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         hidePrimaryKeyboard()
         onScreenControls?.releaseAll()
         bottomInputControls?.releaseAll()
+        pcKeyboardAutoOpened = false
         pcKeyboardOpen = !pcKeyboardOpen
     }
 
@@ -4358,6 +4363,10 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (pipUi) return true
         notePress(event)
+        // A finger that went down on the PC keyboard must never move the mouse.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            touchOnPcKeyboard = pcKeyboardOpen && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) && event.y >= pcKeyboardTop
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN &&
             (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) || PenStream.penIndex(event) >= 0)) {
             drawerControllerActive = false
@@ -5910,6 +5919,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun onTouchEvent(event: MotionEvent): Boolean = inSurfaceSpace(event) { handleTouch(event) }
 
     private fun handleTouch(event: MotionEvent): Boolean {
+        if (touchOnPcKeyboard) return true
         val pen = PenStream.penIndex(event)
         val penRouted = if (pen >= 0) routePen(event, pen).takeIf { it != PenRouter.Route.TOUCH } else null
         if (penRouted == null && (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
@@ -6532,8 +6542,15 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (host != null && desktopTextInput()) {
             val tapped = android.os.SystemClock.uptimeMillis() - lastUserPressMs < TEXT_FIELD_TAP_MS
             if (focused && tapped && resumed && !pcKeyboardOpen &&
-                resources.configuration.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO) host.show()
-            else if (!focused && host.shown) host.hide()
+                resources.configuration.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO) {
+                // Open the PC keyboard (not the Android one) when a text field is tapped.
+                togglePcKeyboard()
+                pcKeyboardAutoOpened = true
+            } else if (!focused) {
+                if (pcKeyboardAutoOpened) pcKeyboardOpen = false
+                pcKeyboardAutoOpened = false
+                if (host.shown) host.hide()
+            }
         }
         updateDesktopKeyboardButton()
     }
