@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -66,6 +67,16 @@ import androidx.compose.ui.unit.sp
 private const val MOD_OFF = 0
 private const val MOD_ONCE = 1
 private const val MOD_LOCKED = 2
+
+// Arabic (101) legends, keyed by Linux key code. Labels only: the Linux layout does the typing.
+private val ARABIC_LEGENDS = mapOf(
+    41 to "ذ", 16 to "ض", 17 to "ص", 18 to "ث", 19 to "ق", 20 to "ف",
+    21 to "غ", 22 to "ع", 23 to "ه", 24 to "خ", 25 to "ح", 26 to "ج",
+    27 to "د", 30 to "ش", 31 to "س", 32 to "ي", 33 to "ب", 34 to "ل",
+    35 to "ا", 36 to "ت", 37 to "ن", 38 to "م", 39 to "ك", 40 to "ط",
+    44 to "ئ", 45 to "ء", 46 to "ؤ", 47 to "ر", 48 to "لا", 49 to "ى",
+    50 to "ة", 51 to "و", 52 to "ز", 53 to "ظ",
+)
 
 @Composable
 fun PcKeyboard(
@@ -156,7 +167,7 @@ fun PcKeyboard(
                             }
                             key(key.code) {
                                 KeyCap(
-                                    label, key.weight, lit, locked = state == MOD_LOCKED, hoverFeedback = hoverFeedback,
+                                    label, ARABIC_LEGENDS[key.code], key.weight, lit, locked = state == MOD_LOCKED, hoverFeedback = hoverFeedback,
                                     modifier = if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier,
                                     onDown = { press(key) }, onUp = { release(key) },
                                 )
@@ -171,7 +182,7 @@ fun PcKeyboard(
 
 @Composable
 private fun RowScope.KeyCap(
-    label: String, weight: Float, lit: Boolean, locked: Boolean, hoverFeedback: Boolean,
+    label: String, arabic: String?, weight: Float, lit: Boolean, locked: Boolean, hoverFeedback: Boolean,
     modifier: Modifier, onDown: () -> Unit, onUp: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -222,10 +233,24 @@ private fun RowScope.KeyCap(
             }
             .focusable(interactionSource = src),
     ) {
-        Text(
-            label, fontSize = if (label.length > 2) 11.sp else 15.sp, fontWeight = FontWeight.SemiBold,
-            color = Color.White, textAlign = TextAlign.Center, maxLines = 1,
-        )
+        if (arabic == null) {
+            Text(
+                label, fontSize = if (label.length > 2) 11.sp else 15.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, textAlign = TextAlign.Center, maxLines = 1,
+            )
+        } else {
+            // English at the top left, Arabic at the bottom right, like a physical keyboard.
+            Text(
+                label, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, maxLines = 1,
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft).padding(horizontal = 4.dp),
+            )
+            Text(
+                arabic, fontSize = 13.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = pal.signal, maxLines = 1,
+                modifier = Modifier.align(AbsoluteAlignment.BottomRight).padding(horizontal = 4.dp),
+            )
+        }
     }
 }
 
