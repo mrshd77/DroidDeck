@@ -253,10 +253,7 @@ private fun RowScope.KeyCap(
             .focusable(interactionSource = src),
     ) {
         if (arabic == null) {
-            Text(
-                label, fontSize = if (label.length > 2) 11.sp else 15.sp, fontWeight = FontWeight.SemiBold,
-                color = Color.White, textAlign = TextAlign.Center, maxLines = 1,
-            )
+            FitText(label, if (label.length > 2) 11f else 15f)
         } else {
             // English at the top left, Arabic at the bottom right, like a physical keyboard.
             Text(
@@ -286,4 +283,15 @@ private fun HeaderButton(text: String, onClick: () -> Unit) {
             .clickable(role = androidx.compose.ui.semantics.Role.Button, interactionSource = src, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = 12.dp),
     ) { Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White) }
+}
+
+// One-line label that shrinks until it fits its key, so narrow keys never cut it off.
+@Composable
+private fun FitText(text: String, baseSp: Float) {
+    var size by remember(text) { mutableStateOf(baseSp) }
+    Text(
+        text, fontSize = size.sp, fontWeight = FontWeight.SemiBold,
+        color = Color.White, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.hasVisualOverflow && size > 6f) size *= 0.9f },
+    )
 }
