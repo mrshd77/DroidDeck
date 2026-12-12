@@ -6,6 +6,8 @@ import com.droiddeck.launcher.input.PC_KEY_ROWS
 import com.droiddeck.launcher.input.PC_MODIFIERS
 import com.droiddeck.launcher.input.PcKey
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -106,6 +108,17 @@ fun PcKeyboard(
     }
     fun up(code: Int) = (heldAt.remove(code) ?: currentSend)(code, false)
 
+    // Globe button: presses KDE's "Switch to Next Keyboard Layout" shortcut (Meta+Alt+K).
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val switchLayout: () -> Unit = {
+        scope.launch {
+            val send = currentSend
+            for (k in intArrayOf(125, 56, 37)) { send(k, true); delay(25) }
+            delay(40)
+            for (k in intArrayOf(37, 56, 125)) { send(k, false); delay(25) }
+        }
+    }
+
     fun releaseOnceModifiers() {
         for ((code, state) in mods.toMap()) if (state == MOD_ONCE) { up(code); mods[code] = MOD_OFF }
     }
@@ -153,6 +166,8 @@ fun PcKeyboard(
                     Text(stringResource(R.string.drawer_pc_keyboard), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
                     if (showButtons) {
+                        HeaderButton("\uD83C\uDF10", switchLayout)
+                        Spacer(Modifier.width(8.dp))
                         HeaderButton(stringResource(R.string.pckb_android), onAndroidKeyboard)
                         Spacer(Modifier.width(8.dp))
                         HeaderButton(stringResource(R.string.pckb_hide), onClose)
