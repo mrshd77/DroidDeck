@@ -1075,7 +1075,9 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             host.onImeChanged = ::onPrimaryImeChanged
             root.addView(host)
         }
-        desktopKeyboardButton = com.droiddeck.launcher.input.DesktopKeyboardButton(this) { showPrimaryKeyboard() }
+        desktopKeyboardButton = com.droiddeck.launcher.input.DesktopKeyboardButton(this) {
+            if (desktopTextInput()) { if (!pcKeyboardOpen) togglePcKeyboard() } else showPrimaryKeyboard()
+        }
             .also { root.addView(it) }
         touchpad = TouchpadGestures(PointerGestures.slop(this), pointerListener)
         directTouchHold = DirectTouchHold(PointerGestures.slop(this), pointerListener, directTouchSink)
@@ -2035,7 +2037,10 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             onHdr = { on -> com.droiddeck.launcher.session.SessionHdr.set(this@SessionActivity, hdrPrefMode(), on); hdrWanted = on },
             onFrameGenPick = menuOnFrameGenPick,
             onFrameGenReset = menuOnFrameGenReset,
-            onKeyboard = { drawerOpen = false; pcKeyboardOpen = false; togglePrimaryKeyboard() },
+            onKeyboard = {
+                drawerOpen = false
+                if (desktopTextInput()) togglePcKeyboard() else { pcKeyboardOpen = false; togglePrimaryKeyboard() }
+            },
             onHardwareKeyboard = ::togglePcKeyboard,
             wowChatShown = com.droiddeck.launcher.ui.WowChat.isWow(AgentGuest.gameProgram),
             wowChat = wowChat.remembered,
