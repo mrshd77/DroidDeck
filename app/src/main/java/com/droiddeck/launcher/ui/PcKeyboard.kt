@@ -72,6 +72,9 @@ private const val MOD_OFF = 0
 private const val MOD_ONCE = 1
 private const val MOD_LOCKED = 2
 
+// True while the Arabic layout is active; the keys then show Arabic letters only.
+private var pcKbArabic by mutableStateOf(false)
+
 // Arabic (101) legends, keyed by Linux key code. Labels only: the Linux layout does the typing.
 private val ARABIC_LEGENDS = mapOf(
     41 to "ذ", 16 to "ض", 17 to "ص", 18 to "ث", 19 to "ق", 20 to "ف",
@@ -108,14 +111,17 @@ fun PcKeyboard(
     }
     fun up(code: Int) = (heldAt.remove(code) ?: currentSend)(code, false)
 
-    // Globe button: presses KDE's "Switch to Next Keyboard Layout" shortcut (Meta+Alt+K).
+    // Globe button: switches KDE to an explicit layout (Ctrl+Alt+1 = English, Ctrl+Alt+2 = Arabic)
+    // and changes the key labels to match.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val switchLayout: () -> Unit = {
+        pcKbArabic = !pcKbArabic
+        val target = if (pcKbArabic) 3 else 2 // KEY_2 or KEY_1
         scope.launch {
             val send = currentSend
-            for (k in intArrayOf(125, 56, 37)) { send(k, true); delay(25) }
+            for (k in intArrayOf(29, 56, target)) { send(k, true); delay(25) }
             delay(40)
-            for (k in intArrayOf(37, 56, 125)) { send(k, false); delay(25) }
+            for (k in intArrayOf(target, 56, 29)) { send(k, false); delay(25) }
         }
     }
 
@@ -186,7 +192,7 @@ fun PcKeyboard(
                             }
                             key(key.code) {
                                 KeyCap(
-                                    label, ARABIC_LEGENDS[key.code], key.weight, lit, locked = state == MOD_LOCKED, hoverFeedback = hoverFeedback,
+                                    if (pcKbArabic) (ARABIC_LEGENDS[key.code] ?: label) else label, null, key.weight, lit, locked = state == MOD_LOCKED, hoverFeedback = hoverFeedback,
                                     modifier = if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier,
                                     onDown = { press(key) }, onUp = { release(key) },
                                 )
